@@ -79,3 +79,34 @@ uv run python -m app.main
 ## Materi Ajar
 - [docs/TECH_STACK.md](docs/TECH_STACK.md) — bedah teknologi & perbandingan framework
 - [docs/RUNDOWN_2SKS.md](docs/RUNDOWN_2SKS.md) — panduan sesi 100 menit & skenario demo
+
+## Hasil Pengembangan Praktikum Agentic AI
+
+### Praktikum 1 — Eksplorasi Aplikasi
+- Pengujian peminjaman buku.
+- Pengujian buku yang tidak tersedia.
+- Pengujian konflik jadwal ruang rapat.
+- Pengujian persetujuan Pustakawan.
+- Pengujian status anggota dan denda.
+
+### Praktikum 2 — Pengembangan Tools dan Prompt
+- Menambahkan tool `list_my_loans` untuk menampilkan daftar pinjaman anggota.
+- Mengembangkan system prompt agar rekomendasi buku lebih informatif.
+- Menambahkan tool `get_room_detail` untuk menampilkan informasi lengkap ruang rapat.
+
+### Praktikum 3 — Guardrails, Human-in-the-Loop, dan Reliability
+- Implementasi Human-in-the-Loop (HITL) untuk persetujuan Pustakawan.
+- Mengubah batas durasi booking ruang rapat agar menggunakan konfigurasi terpusat.
+- Menambahkan aturan batas pemesanan maksimal 7 hari ke depan.
+- Pengujian API fault injection dan mekanisme retry.
+- Pengujian idempotency untuk mencegah transaksi peminjaman ganda.
+
+### Hasil Pengujian Otomatis
+
+Pengujian menggunakan Pytest:
+
+```bash
+uv run pytest -v
+```
+
+Hasil terakhir: **12 tests passed**.
