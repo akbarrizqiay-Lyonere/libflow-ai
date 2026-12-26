@@ -12,7 +12,9 @@ from app.agent.schemas import (
     BookRoomInput,
     BorrowBookInput,
     CheckRoomInput,
+    GetRoomDetailInput,
     MemberStatusInput,
+    ListMyLoansInput,
     PolicySearchInput,
     RenewLoanInput,
     SearchBooksInput,
@@ -39,6 +41,22 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "name": "get_member_status",
             "description": "Cek profil anggota, status aktif, jumlah buku dipinjam, dan tunggakan denda.",
             "parameters": MemberStatusInput.model_json_schema(),
+        },
+    },
+        {
+        "type": "function",
+        "function": {
+            "name": "list_my_loans",
+            "description": "Menampilkan daftar buku yang sedang atau pernah dipinjam oleh anggota berdasarkan NIM.",
+            "parameters": ListMyLoansInput.model_json_schema(),
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_room_detail",
+            "description": "Mengambil detail ruang rapat berdasarkan kode ruang, termasuk nama, lantai, kapasitas, dan fasilitas.",
+            "parameters": GetRoomDetailInput.model_json_schema(),
         },
     },
     {
@@ -141,6 +159,22 @@ def _dispatch_tool(
             args = MemberStatusInput.model_validate(parsed_json)
             data = library_service.get_member(args.nim)
             result = data or {"error": f"Anggota NIM {args.nim} tidak ditemukan."}
+        elif name == "list_my_loans":
+            args = ListMyLoansInput.model_validate(parsed_json)
+            result = _run_with_retry(
+                lambda: library_service.list_loans(args.nim),
+                tracer,
+                name,
+            )
+
+        elif name == "get_room_detail":
+            args = GetRoomDetailInput.model_validate(parsed_json)
+            data = _run_with_retry(
+                lambda: library_service.get_room_detail(args.room_id),
+                tracer,
+                name,
+            )
+            result = data or {"error": f"Ruang {args.room_id} tidak ditemukan."}
 
         elif name == "search_books":
             args = SearchBooksInput.model_validate(parsed_json)
@@ -249,7 +283,12 @@ def _dispatch_tool(
                     "alternative_slots": avail["alternative_slots"],
                 }
             else:
-                need_hitl, reason = evaluate_booking_guardrail(member, args.start_hour, args.end_hour)
+                need_hitl, reason = evaluate_booking_guardrail(
+    member,
+    args.start_hour,
+    args.end_hour,
+    args.booking_date,
+)
                 if need_hitl:
                     approval_created = library_service.create_pending_approval(
                         thread_id=state["thread_id"],
@@ -370,7 +409,7 @@ def run_library_agent(
             "4. Jika buku yang diminta stoknya 0, tawarkan `suggested_alternatives` yang tersedia.\n"
             "5. Jika sebuah tool mengembalikan `WAITING_APPROVAL`, jelaskan dengan sopan bahwa permintaan sudah masuk antrian persetujuan Pustakawan beserta `approval_id` dan alasannya.\n"
             "6. Jika terjadi error `SERVICE_UNAVAILABLE`, jangan crash—jelaskan gangguan sistem sementara dengan jujur dan arahkan ke petugas meja informasi.\n"
-            "7. Jawab singkat, jelas, terstruktur dalam Bahasa Indonesia (gunakan tabel/list Markdown bila perlu). Sertakan kode transaksi/booking dan tautan PDF jika berhasil diterbitkan.\n\n"
+            "7. Jawab dengan jelas dan informatif dalam Bahasa Indonesia. Untuk rekomendasi buku atau ruang, jelaskan alasan rekomendasi berdasarkan data dari tool. Gunakan tabel atau daftar Markdown bila perlu. Sertakan kode transaksi/booking dan tautan PDF jika berhasil diterbitkan.\n\n"
             f"Ringkasan Kebijakan Terkait:\n{ctx}"
         )
         prior_msgs = [

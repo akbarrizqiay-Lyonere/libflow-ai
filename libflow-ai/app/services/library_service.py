@@ -1,10 +1,12 @@
 from datetime import date, datetime, timedelta
+from enum import member
 import hashlib
 import json
 import uuid
 from pathlib import Path
 from app.db.database import get_connection
 from app.services.pdf_service import generate_booking_pdf, generate_loan_pdf
+from app.config import get_settings
 
 
 class ServiceUnavailableError(RuntimeError):
@@ -249,7 +251,16 @@ def list_rooms(db_path: Path | None = None) -> list[dict]:
     finally:
         conn.close()
 
-
+def get_room_detail(room_id: str, db_path: Path | None = None) -> dict | None:
+    conn = get_connection(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM rooms WHERE room_id = ?",
+            (room_id.strip().upper(),),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
 def list_bookings(booking_date: str | None = None, db_path: Path | None = None) -> list[dict]:
     conn = get_connection(db_path)
     try:
@@ -378,10 +389,13 @@ def book_room(
             return res
 
         duration = end_hour - start_hour
-        if not bypass_approval and (duration > 2 or member["fine_amount"] > 0):
-            raise BusinessRuleError(
-                "Booking memerlukan persetujuan Pustakawan (durasi > 2 jam atau anggota memiliki denda)."
-            )
+        max_hours = get_settings().max_room_duration_hours
+
+        if not bypass_approval and (duration > max_hours or member["fine_amount"] > 0):
+           raise BusinessRuleError(
+    f"Booking memerlukan persetujuan Pustakawan "
+    f"(durasi > {max_hours} jam atau anggota memiliki denda)."
+)
 
         conflict = conn.execute(
             """
